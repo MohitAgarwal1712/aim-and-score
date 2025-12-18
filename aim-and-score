@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Basket Aim Game</title>
+  <style>
+    body { margin: 0; font-family: Arial, sans-serif; background: #0f172a; color: white; text-align: center; }
+    h1 { margin: 10px 0; }
+    #info { display: flex; justify-content: center; gap: 30px; font-size: 18px; margin-bottom: 10px; }
+    #controls { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin: 10px 0; }
+    .control { background: #020617; padding: 10px 14px; border-radius: 10px; border: 1px solid #38bdf8; font-size: 14px; }
+    #gameArea { width: 90%; max-width: 520px; height: 400px; margin: auto; background: #020617; border: 2px solid #38bdf8; border-radius: 10px; position: relative; overflow: hidden; }
+    #player { width: 40px; height: 80px; background: #22c55e; position: absolute; bottom: 10px; left: 30px; border-radius: 10px; }
+    #ball { width: 20px; height: 20px; background: orange; border-radius: 50%; position: absolute; bottom: 60px; display: none; }
+    #basket { width: 70px; height: 10px; background: red; position: absolute; top: 80px; left: 220px; border-radius: 5px; }
+    #aimLine { width: 2px; height: 120px; background: yellow; position: absolute; bottom: 60px; left: 65px; transform-origin: bottom; }
+    input[type=range] { width: 160px; }
+    button { margin: 10px; padding: 10px 20px; font-size: 16px; border: none; border-radius: 8px; background: #38bdf8; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>🏀 Aim, Move & Score Challenge</h1>
+
+  <div id="info">
+    <div id="score">Score: 0</div>
+    <div id="timer">Time: 60</div>
+  </div>
+
+  <div id="gameArea">
+    <div id="player"></div>
+    <div id="ball"></div>
+    <div id="aimLine"></div>
+    <div id="basket"></div>
+  </div>
+
+  <div id="controls">
+    <div class="control">Angle<br><input type="range" min="20" max="70" value="45" id="aimControl"></div>
+    <div class="control">Speed<br><input type="range" min="5" max="14" value="9" id="speedControl"></div>
+    <div class="control">Range<br><input type="range" min="0.8" max="1.5" step="0.1" value="1.0" id="powerControl"></div>
+  </div>
+
+  <p>⬅️ ➡️ Move Player | Shoot to throw</p>
+
+  <button onclick="startGame()">Start Game</button>
+  <button onclick="shootBall()">Shoot</button>
+
+  <script>
+    const gameArea = document.getElementById("gameArea");
+    const player = document.getElementById("player");
+    const ball = document.getElementById("ball");
+    const basket = document.getElementById("basket");
+    const scoreText = document.getElementById("score");
+    const timerText = document.getElementById("timer");
+    const aimControl = document.getElementById("aimControl");
+    const speedControl = document.getElementById("speedControl");
+    const powerControl = document.getElementById("powerControl");
+    const aimLine = document.getElementById("aimLine");
+
+    let score = 0;
+    let timeLeft = 60;
+    let shooting = false;
+    let gameInterval;
+
+    let playerX = 30;
+    const playerSpeed = 10;
+
+    let basketInterval;
+    let basketPhase = 0; // 0 = center, 1 = left-right
+
+    aimControl.oninput = () => {
+      aimLine.style.transform = `rotate(${-aimControl.value}deg)`;
+    };
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") playerX -= playerSpeed;
+      if (e.key === "ArrowRight") playerX += playerSpeed;
+      const maxX = gameArea.clientWidth - player.clientWidth;
+      if (playerX < 0) playerX = 0;
+      if (playerX > maxX) playerX = maxX;
+      player.style.left = playerX + "px";
+      aimLine.style.left = playerX + 35 + "px";
+    });
+
+    function startBasketMovement() {
+      clearInterval(basketInterval);
+      let direction = 1;
+      basketInterval = setInterval(() => {
+        let x = basket.offsetLeft + direction * 4;
+        if (x <= 20 || x >= gameArea.clientWidth - basket.clientWidth - 20) direction *= -1;
+        basket.style.left = x + "px";
+      }, 30);
+    }
+
+    function updateBasketBehavior() {
+      if (score >= 5 && (score - 5) % 15 === 0) {
+        startBasketMovement();
+      }
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = 60;
+      scoreText.textContent = "Score: 0";
+      timerText.textContent = "Time: 60";
+      clearInterval(gameInterval);
+      clearInterval(basketInterval);
+      basket.style.left = "220px";
+      gameInterval = setInterval(() => {
+        timeLeft--;
+        timerText.textContent = "Time: " + timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(gameInterval);
+          clearInterval(basketInterval);
+          alert("Time up! Final Score: " + score);
+        }
+      }, 1000);
+    }
+
+    function shootBall() {
+      if (shooting || timeLeft <= 0) return;
+      shooting = true;
+
+      let angle = aimControl.value * Math.PI / 180;
+      let speed = Number(speedControl.value);
+      let power = Number(powerControl.value);
+
+      let x = playerX + 25;
+      let y = 60;
+
+      let vx = speed * Math.cos(angle) * power;
+      let vy = speed * Math.sin(angle) * power;
+
+      ball.style.display = "block";
+
+      const interval = setInterval(() => {
+        x += vx;
+        y += vy;
+        vy -= 0.3;
+        ball.style.left = x + "px";
+        ball.style.bottom = y + "px";
+
+        const ballRect = ball.getBoundingClientRect();
+        const basketRect = basket.getBoundingClientRect();
+        if (ballRect.left > basketRect.left && ballRect.right < basketRect.right && ballRect.bottom < basketRect.bottom + 15) {
+          score++;
+          scoreText.textContent = "Score: " + score;
+          updateBasketBehavior();
+          resetBall(interval);
+        }
+        if (x > gameArea.clientWidth || y < 0) resetBall(interval);
+      }, 20);
+    }
+
+    function resetBall(interval) {
+      clearInterval(interval);
+      ball.style.display = "none";
+      shooting = false;
+    }
+  </script>
+</body>
+</html>
